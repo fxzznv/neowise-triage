@@ -9,6 +9,7 @@
     textarea { box-sizing: border-box; display: block; width: 100%; margin: .5rem 0; padding: .5rem; font: inherit; }
     button { padding: .4rem .8rem; font: inherit; }
     pre { white-space: pre-wrap; }
+    .hint { color: #555; font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -18,18 +19,39 @@
     <textarea id="message" rows="4"></textarea>
     <button type="submit">Разобрать заявку</button>
   </form>
+  <p class="hint">Тему и черновик готовит AI — проверьте ответ перед отправкой клиенту.</p>
   <pre id="result" aria-live="polite"></pre>
   <script type="module">
     const form = document.querySelector("form");
     const result = document.querySelector("#result");
+    const button = form.querySelector("button");
+    const TOPIC_LABELS = { delivery: "Доставка", pricing: "Цены", other: "Другое" };
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      result.textContent = "";
+      button.disabled = true;
+      try {
+        const reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: document.querySelector("#message").value }),
+        });
+        const data = await reply.json();
+        if (reply.status === 400) {
+          result.textContent = "Проверьте текст заявки: поле не должно быть пустым.";
+        } else if (data.status === "ready") {
+          result.textContent =
+            `Тема: ${TOPIC_LABELS[data.topic] || data.topic}\n\n` +
+            `Черновик ответа (проверьте перед отправкой):\n${data.draft}`;
+        } else {
+          result.textContent = "Модель не смогла подготовить ответ — разберите заявку вручную.";
+        }
+      } catch {
+        result.textContent = "Не удалось связаться с сервером. Попробуйте ещё раз.";
+      } finally {
+        button.disabled = false;
+      }
     });
   </script>
 </body>
