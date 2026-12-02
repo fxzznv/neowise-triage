@@ -22,7 +22,6 @@ export async function triageText(text) {
       timer = setTimeout(() => reject(new Error("model timeout")), MODEL_TIMEOUT_MS);
     });
     const raw = await Promise.race([modelPromise, timeout]);
-    clearTimeout(timer);
     const result = JSON.parse(raw);
     if (!result || typeof result !== "object" || !TOPICS.has(result.topic)) {
       throw new Error("invalid topic");
@@ -32,9 +31,10 @@ export async function triageText(text) {
     }
     return { status: "ready", topic: result.topic, draft: result.draft };
   } catch (error) {
-    clearTimeout(timer);
     console.error(`triage failed: ${error.message}`);
     return { ...MANUAL_REVIEW };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
